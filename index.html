@@ -1,0 +1,121 @@
+ 
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polygon Arbitrage Scanner</title>
+<style>
+body{background:#101827;color:#fff;font-family:Arial;padding:20px}
+h1{color:#65dfb0}
+input,select,button{padding:12px;margin:6px;border-radius:8px;font-size:16px}
+button{background:#16865b;color:white;border:0;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:20px}
+td,th{padding:10px;border-bottom:1px solid #435064;text-align:left}
+#result{padding:15px;background:#1e293b;margin-top:20px;border-radius:8px}
+small{color:#b6c4d6}
+</style>
+</head>
+<body>
+<h1>Polygon Arbitrage Scanner</h1>
+<p>Моніторинг цін DEX</p>
+<label>Монета:</label>
+<select id="token">
+<option value="0x53E0bca35eC356BD5ddDFebBD1Fc0fD03FaBad39">LINK</option>
+<option value="0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619">WETH</option>
+<option value="0xb33EaAd8d922B1083446DC23f610c2567fB5180f">UNI</option>
+<option value="0xD6DF932A45C0f255f85145f286eA0b292B21C90B">AAVE</option>
+</select>
+<br>
+<label>Сума USDC:</label>
+<input id="amount" type="number" value="50" min="1">
+<br>
+<label>Орієнтовні загальні витрати ($):</label>
+<input id="cost" type="number" value="0.30" min="0" step="0.01">
+<br>
+<button onclick="scan()">СКАНУВАТИ</button>
+<button onclick="start()">Авто: 30 сек</button>
+<button onclick="stop()">СТОП</button>
+<div id="result">Очікування сканування...</div>
+<table>
+<thead>
+<tr><th>DEX</th><th>Пара</th><th>Ціна $</th><th>Ліквідність $</th></tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+<p><small>Ціни індикативні. Це не виконувані котирування обміну.</small></p>
+<script>
+let timer;
+let busy=false;
+const el=id=>document.getElementById(id);
+const stable=[
+"0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+"0x2791bca1f2de4661ed88a30c99a7a9449aa84174"
+];
+async function scan(){
+if(busy)return;
+busy=true;
+el("result").textContent="Завантаження...";
+el("rows").replaceChildren();
+try{
+const token=el("token").value.toLowerCase();
+const amount=Number(el("amount").value);
+const cost=Number(el("cost").value);
+if(!(amount>0)||!(cost>=0))throw Error("Перевірте суму та витрати");
+const response=await fetch(
+"https://api.dexscreener.com/token-pairs/v1/polygon/"+token
+);
+if(!response.ok)throw Error("Помилка API");
+const data=await response.json();
+const pairs=data.filter(p=>
+p.chainId==="polygon" &&
+p.baseToken?.address?.toLowerCase()===token &&
+stable.includes(p.quoteToken?.address?.toLowerCase()) &&
+Number(p.priceUsd)>0 &&
+Number(p.liquidity?.usd)>=10000
+).sort((a,b)=>Number(a.priceUsd)-Number(b.priceUsd));
+for(const p of pairs){
+const row=el("rows").insertRow();
+for(const value of [
+p.dexId,
+p.baseToken.symbol+"/"+p.quoteToken.symbol,
+Number(p.priceUsd).toFixed(6),
+Math.round(p.liquidity.usd).toLocaleString()
+]){
+row.insertCell().textContent=value;
+}
+}
+const routes=[];
+for(const buy of pairs){
+for(const sell of pairs){
+if(buy.dexId===sell.dexId)continue;
+if(buy.quoteToken.address.toLowerCase()!==
+sell.quoteToken.address.toLowerCase())continue;
+routes.push({buy,sell,ratio:Number(sell.priceUsd)/Number(buy.priceUsd)});
+}
+}
+routes.sort((a,b)=>b.ratio-a.ratio);
+if(!routes.length){
+el("result").textContent="Недостатньо порівнюваних пар на різних DEX.";
+return;
+}
+const {buy,sell,ratio}=routes[0];
+const gross=amount*(ratio-1);
+const net=gross-cost;
+el("result").textContent=
+"Купівля: "+buy.dexId+
+" | Продаж: "+sell.dexId+
+" | Різниця: "+((ratio-1)*100).toFixed(3)+"%"+
+" | Валовий результат: $"+gross.toFixed(4)+
+" | Після заданих витрат: $"+net.toFixed(4)+
+" | "+new Date().toLocaleTimeString()+
+" | "+(net>0?"Перевірити реальні котирування":"Переваги не виявлено");
+}catch(e){
+el("result").textContent="Помилка: "+e.message;
+}finally{busy=false;}
+}
+function start(){stop();scan();timer=setInterval(scan,30000);}
+function stop(){clearInterval(timer);}
+</script>
+</body>
+</html>
