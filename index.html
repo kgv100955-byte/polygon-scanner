@@ -1,32 +1,443 @@
-<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Polygon Scanner 3.5 EXPERT</title><style>body{background:#101827;color:white;font:16px Arial;padding:16px}h1{color:#39d9e8}section{background:#1e293b;padding:15px;margin:12px 0;border-radius:10px}input,button{padding:10px;margin:5px;border:0;border-radius:7px;font-size:16px}input{width:95px}button{background:#168b9d;color:white;cursor:pointer}td,th{padding:9px;border-bottom:1px solid #405064;text-align:left}table{width:100%;border-collapse:collapse}a{color:#67e8f9}.scroll{overflow:auto}.good{color:#86efac}small{color:#bac7d5}select{padding:10px;border-radius:7px;font:inherit}.good td{color:#86efac;background:#14352c}th{white-space:nowrap}td{font-size:14px}</style><h1>Polygon Arbitrage Scanner 3.5 EXPERT</h1><section>Сума USDC <input id="amount" type="number" value="50" min="1"> Витрати 2 обміни ($) <input id="cost" type="number" value="0.30" min="0" step="0.01"> Витрати 3 обміни ($) <input id="triCost" type="number" value="0.45" min="0" step="0.01"> Мін. ліквідність ($) <input id="liq" type="number" value="5000" min="0"><br><label><input id="multi" type="checkbox" style="width:auto" checked> Тест 50 / 100 / 250 / 500 / 1000 USDC (по черзі)</label> <label><input id="liveGas" type="checkbox" style="width:auto" checked> Оцінка Gas за RPC</label> <br>Валюта <select id="currency"><option value="both">Обидві окремо</option><option value="0x3c499c542cef5e3811e1192ce70d8cc03d5c3359">USDC</option><option value="0x2791bca1f2de4661ed88a30c99a7a9449aa84174">USDC.e</option></select> Трикутники <input id="triLimit" type="number" min="0" max="100" value="100"> Маршрутів <input id="limit" type="number" min="1" max="300" value="300"><br><button id="scan">СКАНУВАТИ</button><button id="auto">АВТО: 60 сек</button><button id="stop">СТОП</button><button id="sound">ЗВУК</button></section><section id="metrics" aria-live="polite">Циклів: 0 | Очікування</section><section id="expert">Очікування тесту сум</section><button id="exportExpert">Зберегти історію CSV</button><section id="timing">Час етапів: очікування</section><section id="status">Очікування</section><section id="top">Найкращі оцінки: очікування</section><h2>Прямі обміни USDC — перевірка котирувань</h2><section id="quotes" class="scroll">Очікування</section><h2>Трикутні обміни — оцінка</h2><section id="tri" class="scroll">Очікування</section><details><summary>Діагностика маршрутів</summary><section id="routeDiag">Очікування</section></details><section id="counter">Позитивних оцінок за сеанс: 0</section><h2>Індикативні ціни — до 10 результатів</h2><div class="scroll"><table><thead><tr><th>Монета / валюта</th><th>Купівля</th><th>Ціна $</th><th>Продаж</th><th>Ціна $</th><th>Різниця</th><th>Оцінка $</th></tr></thead><tbody id="results"></tbody></table></div><details><summary>Діагностика всіх отриманих пулів</summary><div class="scroll"><table><thead><tr><th>Монета</th><th>Біржа / пул</th><th>Валюта</th><th>Ціна $</th><th>Ліквідність $</th><th>Статус</th></tr></thead><tbody id="pools"></tbody></table></div><section id="notes"></section></details><h2>Історія можливостей</h2><section id="history">Поки що немає сигналів</section><small>Котирування QuickSwap V2/Algebra, Sushi V2 та Uniswap V3 через публічний RPC Polygon: враховують комісію пулу та вплив суми на ціну, але не гарантують виконання. Gas оцінюється за RPC gasPrice та умовними 500 000 / 750 000 одиниць або ручним резервом. Не враховано approve, додаткові витрати та зміну ціни між транзакціями. Суми тестуються по черзі; це не реальні операції. Обидва котирування на одному блоці, без симуляції послідовного виконання; зелене означає лише позитивну оцінку. USDC та USDC.e не змішуються. Інші DEX — лише індикативні ціни, крім експериментального Balancer V2. Варіанти пулів перевіряються через RPC; деякі можуть не існувати або мати недостатню ліквідність. Поріг ліквідності застосовано до виявлених пулів DEX, не до кожного варіанта окремо. Спочатку кандидати з позитивною індикативною оцінкою, потім чергування за монетою та валютою. Пули завантажуються групами по 4; котирування DEX для кроку трикутника паралельні з наявним лімітом RPC. Індикативна оцінка не підтверджує прибуток. Перевірка групами; до 2 одночасних HTTP-запитів, пакет до 20 RPC викликів; резервний одиночний режим для серверів без пакетної підтримки, резервні RPC з паузою 60 секунд після відмови. Однакові RPC котирування кешуються в межах циклу та блоку. СТОП завершує поточну групу. Авто пропускає запуск, якщо попередній ще триває. Balancer V2: експериментальні котирування Vault для виявлених пулів; V3 та DODO лише індикативні. V3 factory перевіряється перед котируванням. Трикутники використовують найкращу доступну котировку кожного кроку, а не всі комбінації; витрати для трьох кроків потребують окремої оцінки. Гаманець не підключається.</small><script>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polygon Arbitrage Scanner 3.6</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b2739;--line:#34445b;--muted:#a9bad0;--accent:#5de1eb;--green:#86efac;--amber:#fbd38d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef3fa;font:15px/1.45 Arial,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px 16px 40px}h1{font-size:clamp(23px,4vw,32px);line-height:1.15;color:var(--accent);margin:0 0 8px}h2{font-size:19px;margin:0 0 12px}p{margin:8px 0}small,.muted{color:var(--muted)}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin:12px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:bold}button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:8px 11px;background:#111b2c;color:#fff}
+button{background:#087d8d;color:white;cursor:pointer;font-weight:bold}button.secondary{background:#26364b}button.stop{background:#693d42}button:disabled,input:disabled,select:disabled{opacity:.5;cursor:default}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px;align-items:end}.inputs label{display:flex;flex-direction:column;gap:4px;color:#c5d3e6;font-size:13px}.inputs input,.inputs select{width:100%}.checks,.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.checks label{display:flex;align-items:center;gap:7px}.checks input{min-height:0;width:17px;height:17px;accent-color:#21bdc7}.actions button{flex:0 1 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}.stat{background:#121e30;border:1px solid var(--line);border-radius:9px;padding:12px;min-width:0}.value{font-size:24px;font-weight:bold;font-variant-numeric:tabular-nums;margin:5px 0}.route{overflow-wrap:anywhere;font-size:13px}.good{color:var(--green)}.warn{color:var(--amber)}.loss{color:#fca5a5}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;min-width:610px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:normal;white-space:nowrap}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}tr.good td{background:#163b30;color:var(--green)}a{color:var(--accent)}.pool-links{font-size:11px;display:block;margin-top:3px;white-space:normal}#status{overflow-wrap:anywhere}#progress{height:5px;width:100%;accent-color:#36cbd6;margin-top:10px}#warning{font-size:13px;line-height:1.5}#diag{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:300px;overflow:auto}.compact{min-width:360px}.compact td,.compact th{padding:7px}.pill{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 8px}.statusline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+@media(max-width:550px){main{padding:12px 10px 28px}section,details{padding:12px}.inputs{grid-template-columns:1fr 1fr}.actions button{flex:1 1 43%}.cards{grid-template-columns:1fr}.value{font-size:22px}}
+</style>
+</head>
+<body><main>
+<header><h1>Polygon Arbitrage Scanner 3.6</h1><p class="muted">Моніторинг котирувань на Polygon PoS · без підключення гаманця</p></header>
+<section>
+<div class="inputs">
+<label>Сума USDC<input id="amount" type="number" value="50" min="1" max="100000" step="0.01"></label>
+<label>Стартова валюта<select id="currency"><option value="both">USDC та USDC.e (окремо)</option><option value="USDC">USDC</option><option value="USDC.e">USDC.e</option></select></label>
+<label>Мін. ліквідність пулу, $<input id="liq" type="number" value="5000" min="0"></label>
+<label>Додатковий резерв / обмін, $<input id="reserve" type="number" value="0.01" min="0" step="0.01"></label>
+</div>
+<div class="checks"><label><input id="multi" type="checkbox">Тест сум 50 / 100 / 250 / 500 / 1000</label><label><input id="liveGas" type="checkbox" checked>Gas за RPC</label></div>
+<details><summary>Додаткові налаштування</summary><div class="inputs" style="margin-top:12px">
+<label>Ручний Gas, 2 обміни, $<input id="cost" type="number" value="0.30" min="0" step="0.01"></label>
+<label>Ручний Gas, 3 обміни, $<input id="triCost" type="number" value="0.45" min="0" step="0.01"></label>
+<label>Ліміт прямих маршрутів<input id="limit" type="number" value="150" min="0" max="300"></label>
+<label>Ліміт трикутників<input id="triLimit" type="number" value="60" min="0" max="150"></label>
+<label>Ліміт stablecoin-маршрутів<input id="stableLimit" type="number" value="80" min="0" max="200"></label>
+</div><small>Позитивні перші оцінки мають пріоритет при повторній перевірці. Збільшення лімітів подовжує цикл.</small></details>
+<div class="actions"><button id="scan">СКАНУВАТИ</button><button id="auto">АВТО: 60 сек</button><button id="stop" class="stop">СТОП</button><button id="sound" class="secondary">ЗВУК</button></div>
+</section>
+<section aria-live="polite">
+<div class="statusline"><b id="mode" class="pill">СТОП</b><span id="metrics" class="muted">Циклів: 0</span></div>
+<p id="status">Натисніть «СКАНУВАТИ» або «АВТО».</p><progress id="progress" max="1" value="0"></progress>
+<small id="costInfo">Витрати: очікування</small>
+</section>
+<section>
+<h2>Найкращі оцінки поточного циклу</h2>
+<div id="top" class="cards"></div>
+<p id="signalStatus" aria-live="polite">Підтверджених позитивних оцінок: 0</p>
+<small>Зелене — дві позитивні оцінки того самого маршруту на різних блоках, після витрат. Не обіцянка прибутку. Зелений сигнал перестає бути актуальним через 30 сек або на початку нового циклу.</small>
+</section>
+<section><h2>Стабільні монети: USDC / USDC.e / USDT(0) / DAI</h2><p class="muted" id="stableCount">Очікування</p><div id="stable" class="scroll"></div></section>
+<section><h2>Прямі обміни через різні пули</h2><p class="muted" id="directCount">Очікування</p><div id="direct" class="scroll"></div></section>
+<section><h2>Трикутні обміни</h2><p class="muted" id="triCount">Очікування</p><div id="tri" class="scroll"></div></section>
+<section><h2>Історія тестів</h2><div id="expert" class="scroll"></div><p id="storageInfo" class="muted"></p><div class="actions"><button id="exportExpert" class="secondary">Зберегти історію CSV</button><button id="exportRoutes" class="secondary">Зберегти маршрути CSV</button></div><small>Історія 3.6 зберігається окремо від 3.5. Експорт маршрутів містить суми, блоки, точні адреси пулів, валовий результат, витрати, чисту оцінку та помилки.</small></section>
+<details><summary>Діагностика пулів, RPC та помилок</summary><p id="diag">Очікування</p></details>
+<details><summary>Як розраховуються оцінки</summary><div id="warning">
+<p>Кожен маршрут починається і завершується тим самим контрактом USDC або USDC.e. Усі кроки першої оцінки читаються на одному блоці; повторна оцінка — на пізнішому блоці. Той самий пул не використовується двічі в одному маршруті. Враховані комісії пулу та вплив суми на ціну за котируванням контракту, але це не послідовна симуляція виконання транзакцій.</p>
+<p>Gas: поточна ціна gas × умовні 500 000 або 750 000 одиниць × орієнтовна ціна POL. За помилки RPC використовується ручна оцінка. Додатковий резерв додається на кожен обмін. Чистий результат у $ приблизний: 1 USDC/USDC.e ≈ $1. Резерв не гарантує покриття approve, gas, інших комісій, зміни ціни, MEV та прослизання.</p>
+<p>Пули знаходяться через DEX Screener і перевіряються через офіційні factory/router або Balancer Vault. Котируються QuickSwap V2 / Algebra, Sushi V2, Uniswap V2 / V3 та експериментальний Balancer V2. На конкретному циклі не всі DEX обов’язково мають придатні пули. Інші DEX або версії не котируються. Поріг ліквідності — дані DEX Screener для конкретної пари; він може бути застарілим. Пошук обмежений списком токенів, до 8 пулів на напрямок та лімітами маршрутів, не охоплює весь ринок. Ліміти застосовуються після відбору кандидатів за індикативними цінами. Котирування не дорівнює доступності обміну через інтерфейс біржі. Не збільшуйте суму для пошуку сигналів: тестові суми не потребують власних коштів.</p>
+<p>Джерела: <a target="_blank" rel="noopener noreferrer" href="https://docs.dexscreener.com/api/reference">DEX Screener API</a> · <a target="_blank" rel="noopener noreferrer" href="https://docs.quickswap.exchange/overview/contracts-and-addresses">QuickSwap</a> · <a target="_blank" rel="noopener noreferrer" href="https://developers.uniswap.org/docs/protocols/v2/deployments">Uniswap V2</a> · <a target="_blank" rel="noopener noreferrer" href="https://developers.uniswap.org/docs/protocols/v3/deployments/v3-polygon-deployments">Uniswap V3</a>.</p>
+</div></details>
+</main><script>
+"use strict";
 const tokens={LINK:'0x53e0bca35ec356bd5dddfebbd1fc0fd03fabad39',WETH:'0x7ceb23fd6bc0add59e62ac25578270cff1b9f619',UNI:'0xb33eaad8d922b1083446dc23f610c2567fb5180f',AAVE:'0xd6df932a45c0f255f85145f286ea0b292b21c90b',WBTC:'0x1bfd67037b42cf73acf2047067bd4f2c47d9bfd6',WPOL:'0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270',CRV:'0x172370d5cd63279efa6d502dab29171933a610af',SUSHI:'0x0b3f868e0be5597d5db7feb59e1cadbb0fdda50a',BAL:'0x9a71012b13ca4d3d0cdc72a177df3ef03b0e76a3',QUICK:'0xb5c064f955d8e7f38fe0460c556a72987494ee17',GHST:'0x385eeac5cb85a38a9a07a70c73e0a3271cfb54a7',GRT:'0x5fe2b58c013d7601147dcdD68C143A77499f5531'.toLowerCase(),MANA:'0xa1c57f48f0deb89f569dfbe6e2b7f46d33606fd4',SAND:'0xbbba073c31bf03b8acf7c28ef0738decf3695683'};
 Object.assign(tokens,{DAI:'0x8f3cf7ad23cd3cadbd9735aff958023239c6a063',USDT:'0xc2132d05d31c914a87c6611c10748aeb04b58e8f',GHST:'0x385eeac5cb85a38a9a07a70c73e0a3271cfb54a7',GRT:'0x5fe2b58c013d7601147dcdD68C143A77499f5531'.toLowerCase(),LDO:'0xc3c7d422809852031b44ab29eec9f1eff2a58756',COMP:'0x8505b9d2254a7ae468c0e9dd10ccea3a837aef5c',SNX:'0x50b728d8d964fd00c2d0aad81718b71311fef68a',MANA:'0xa1c57f48f0deb89f569dfbe6e2b7f46d33606fd4',SAND:'0xbbba073c31bf03b8acf7c28ef0738decf3695683',BAT:'0x3cef98bb43d732e2f285ee605a8158cde967d219'});
 Object.assign(tokens,{FRAX:'0x45c32fa6df82ead1e2ef74d17b76547eddfaff89',miMATIC:'0xa3fa99a148fa48d14ed51d610c367c61876997f1',wstETH:'0x03b54a6e9a984069379fae1a4fc4dbae93b3bccd',cbETH:'0x4b4327db1600b8b1440163f667e199cef35385f5'});
-const sizes=[50,100,250,500,1000];let sizeIndex=0,expertRows=[];try{expertRows=JSON.parse(localStorage.getItem('polygon35history')||'[]');if(!Array.isArray(expertRows))expertRows=[]}catch(e){expertRows=[]}
-function showExpert(){const box=el('expert');box.replaceChildren();const t=document.createElement('table');box.append(t);for(const vals of [['Сума USDC','Циклів','Найкращий прямий $','Найкращий трикутний $'],...sizes.map(n=>{const rr=expertRows.filter(r=>r.amount===n);const best=k=>{const a=rr.map(r=>r[k]).filter(Number.isFinite);return a.length?Math.max(...a).toFixed(4):'—'};return [n,rr.length,best('direct'),best('tri')]})]){const r=t.insertRow();for(const v of vals)r.insertCell().textContent=v}const last=expertRows.at(-1);if(last)box.append(document.createTextNode('Останній тест: '+last.amount+' USDC | '+last.gas+' | '+last.time));}
-async function gasEstimate(){const [g,p]=await Promise.all([rpc('eth_gasPrice',[]),get(tokens.WPOL)]);const pool=p.filter(x=>lower(x.baseToken?.address)===tokens.WPOL&&Number(x.priceUsd)>0).sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];if(!pool)throw Error('Немає ціни POL');const unit=Number(BigInt(g))/1e18*Number(pool.priceUsd);if(!(unit>0&&Number.isFinite(unit)))throw Error('Невірна ціна gas');return {two:unit*500000,three:unit*750000,desc:'RPC gasPrice; 500k / 750k gas (припущення), POL $'+Number(pool.priceUsd).toFixed(4)}}
-const usdc=new Set(['0x3c499c542cef5e3811e1192ce70d8cc03d5c3359','0x2791bca1f2de4661ed88a30c99a7a9449aa84174']);const el=id=>document.getElementById(id);let cycles=0,attempts=0,successes=0,sessionStart=0,lastDuration=0,sessionBest=null,cycleStart=0;let totalSignals=0,triSignals=0,triPrevious=new Set(),bestDirect=null,bestTri=null;const balPools=new Map();let timer=null,busy=false,stopRequested=false,audio,previous=new Set(),history=[];const lower=x=>String(x||'').toLowerCase();const fmt=x=>Number.isFinite(x)?x.toPrecision(7):'—';function row(id,values){const r=el(id).insertRow();for(const v of values)r.insertCell().textContent=v;return r}function beep(){if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);g.gain.value=.08;o.frequency.value=880;o.start();o.stop(audio.currentTime+.25)}async function get(address){const r=await fetch('https://api.dexscreener.com/token-pairs/v1/polygon/'+address,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d))throw Error('Невірна відповідь API');return d}
-const routers={quickswap:'0xa5E0829CaCEd8fFDD4De3c43696c57F7D7A678ff',sushiswap:'0x1b02da8cb0d097eb8d57a175b88c7d8b47997506'};
-const word=x=>BigInt(x).toString(16).padStart(64,'0');
-const variants={balancer:[],quickswap:['V2','V3 Algebra'],sushiswap:['V2'],uniswap:['V3 100','V3 500','V3 3000','V3 10000']};
-const decimals={DAI:18,USDT:6,GHST:18,GRT:18,LDO:18,COMP:18,SNX:18,MANA:18,SAND:18,BAT:18,LINK:18,WETH:18,UNI:18,AAVE:18,WBTC:8,WPOL:18,CRV:18,SUSHI:18,BAL:18,QUICK:18};
-let rpcActive=0,rpcQueue=[],rpcCalls=0,rpcHits=0,rpcErrors=0,rpcReverts=0,rpcSwitches=0,rpcFatal=false,failedCycles=0,cycleSuccessStart=0;const rpcCache=new Map();
-const endpoints=['https://polygon-bor-rpc.publicnode.com','https://polygon.drpc.org','https://polygon-rpc.com'].map(url=>({url,until:0}));let preferred=0,nextSlot=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let pending=[],flushTimer=null,batchId=0,httpCalls=0;const batchUnsupported=new Set();
-function rpc(method,params){const key=JSON.stringify([method,params]);if(method==='eth_call'&&rpcCache.has(key)){rpcHits++;return rpcCache.get(key)}const task=new Promise((resolve,reject)=>{pending.push({method,params,resolve,reject,id:++batchId});if(!flushTimer)flushTimer=setTimeout(drain,12)});if(method==='eth_call')rpcCache.set(key,task);return task}
-function drain(){flushTimer=null;while(rpcActive<2&&pending.length){const items=pending.splice(0,20);rpcActive++;sendBatch(items).finally(()=>{rpcActive--;if(pending.length&&!flushTimer)flushTimer=setTimeout(drain,12)})}}
-async function post(ep,payload){const now=Date.now(),slot=Math.max(now,nextSlot);nextSlot=slot+120;await sleep(slot-now);httpCalls++;rpcCalls+=Array.isArray(payload)?payload.length:1;const r=await fetch(ep.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});if(!r.ok){const e=Error('HTTP '+r.status);e.status=r.status;throw e}return r.json()}
-async function sendBatch(items){let last='Усі RPC на паузі';const payload=items.map(({method,params,id})=>({jsonrpc:'2.0',id,method,params}));for(let i=0;i<endpoints.length;i++){const idx=(preferred+i)%endpoints.length,ep=endpoints[idx];if(ep.until>Date.now())continue;try{let answers;if(items.length>1&&!batchUnsupported.has(ep.url)){try{answers=await post(ep,payload);if(!Array.isArray(answers)){if(answers?.error&&[-32600,-32601,-32602].includes(answers.error.code)){batchUnsupported.add(ep.url)}else throw Error('Невірна пакетна відповідь RPC')}}catch(e){if([400,413,415,422].includes(e.status))batchUnsupported.add(ep.url);else throw e}}if(items.length===1||batchUnsupported.has(ep.url)){answers=[];for(const p of payload)answers.push(await post(ep,p))}const map=new Map(answers.map(x=>[x.id,x]));if(items.some(x=>!map.has(x.id)))throw Error('Неповна пакетна відповідь');if(items.some(x=>{const j=map.get(x.id);return j.error&&!(/revert|execution error/i.test(j.error.message||'')||j.error.code===3)||(!j.error&&(j.result===undefined||j.result===null))}))throw Error('RPC відхилив запит у пакеті');if(idx!==preferred){rpcSwitches++;preferred=idx}for(const x of items){const j=map.get(x.id);if(j.error){rpcReverts++;const e=Error(j.error.message||'Contract revert');e.contract=true;x.reject(e)}else x.resolve(j.result)}return}catch(e){rpcErrors++;last=e.message;ep.until=Date.now()+60000}}rpcFatal=true;for(const x of items)x.reject(Error('RPC недоступний: '+last))}
-const poolChecks=new Map();
-async function checkUni(a,b,fee,block){const key=[...([a,b].sort()),fee,block].join('|');if(!poolChecks.has(key))poolChecks.set(key,(async()=>{const result=await rpc('eth_call',[{to:'0x1F98431c8aD98523631AE4a59f267346ea31F984',data:'0x1698ee82'+word(a)+word(b)+word(fee)},block]);if(!/^0x[0-9a-f]{64}$/i.test(result||''))throw Error('Невірна відповідь factory');if(BigInt(result)===0n)throw Error('Пул V3 не існує');})());return poolChecks.get(key)}
-function pairKey(a,b){return [a,b].sort().join('|')}
-function variantsFor(dex,a,b){return dex==='balancer'?[...(balPools.get(pairKey(a,b))||[])]:variants[dex]||[]}
-async function balQuote(pool,a,b,amount,block){const id=await rpc('eth_call',[{to:pool,data:'0x38fff2d0'},block]);if(!/^0x[0-9a-f]{64}$/i.test(id||''))throw Error('Balancer V2: pool ID недоступний');const zero='0x0000000000000000000000000000000000000000';const swaps=word(1)+word(32)+id.slice(2)+word(0)+word(1)+word(amount)+word(160)+word(0);const assets=word(2)+word(a)+word(b);const data='0xf84d066e'+word(0)+word(224)+word(224+swaps.length/2)+word(zero)+word(0)+word(zero)+word(0)+swaps+assets;const res=await rpc('eth_call',[{to:'0xBA12222222228d8Ba445958a75a0704d566BF2C8',data},block]);if(!/^0x[0-9a-f]{256,}$/i.test(res||''))throw Error('Balancer: невірна відповідь');const w=i=>BigInt('0x'+res.slice(2+i*64,66+i*64));if(w(0)!==32n||w(1)!==2n||w(2)!==amount)throw Error('Balancer: невірні дельти');const out=-BigInt.asIntN(256,w(3));if(out<=0n)throw Error('Balancer: нульове котирування');return out}
-async function quote(dex,variant,a,b,amount,block){if(dex==='balancer')return balQuote(variant,a,b,amount,block);let to,data,offset=0;if(variant==='V2'){to=routers[dex];data='0xd06ca61f'+word(amount)+word(64)+word(2)+word(a)+word(b);offset=192}else if(dex==='uniswap'){await checkUni(a,b,Number(variant.split(' ')[1]),block);to='0x61fFE014bA17989E743c5F6cB21bF9697530B21e';data='0xc6a5026a'+word(a)+word(b)+word(amount)+word(Number(variant.split(' ')[1]))+word(0)}else{to='0xa15F0D7377B2A0C0c10db057f641beD21028FC89';data='0x2d9ebd1d'+word(a)+word(b)+word(amount)+word(0)}const result=await rpc('eth_call',[{to,data},block]);if(!/^0x[0-9a-f]+$/i.test(result||'')||result.length<2+offset+64)throw Error('Порожня відповідь контракту');const out=BigInt('0x'+result.slice(2+offset,2+offset+64));if(out<=0n)throw Error('Нульове котирування');return out}
-async function bestQuote(dex,a,b,amount,block){const attempts=await Promise.all(variantsFor(dex,a,b).map(async v=>{try{return {v,out:await quote(dex,v,a,b,amount,block)}}catch(e){return {v,error:e.message}}}));const good=attempts.filter(x=>x.out>0n).sort((a,b)=>a.out>b.out?-1:a.out<b.out?1:0);if(!good.length)throw Error(attempts.map(x=>x.v+': '+x.error).join('; '));return good[0]}
-async function verify(bests,amount,cost){const box=el('quotes');box.replaceChildren();const currency=el('currency').value;const limit=Math.max(1,Math.min(300,Math.floor(+el('limit').value)||300));const eligible=bests.filter(b=>usdc.has(b.buy.other)&&(currency==='both'||currency===b.buy.other));const candidates=eligible.slice(0,limit);const stats=new Map();const cache=new Map();const cached=(dex,v,a,b,amt,block)=>{const key=[dex,v,a,b,amt,block].join('|');if(!cache.has(key))cache.set(key,quote(dex,v,a,b,amt,block));return cache.get(key)};el('routeDiag').textContent='Кандидатів: '+eligible.length+' | Відібрано: '+candidates.length+' | Поза лімітом: '+(eligible.length-candidates.length);const current=new Set();let ok=0,failed=0,processed=0;let block;try{if(candidates.length)block=await rpc('eth_blockNumber',[])}catch(e){box.textContent='RPC недоступний: '+e.message;return 0}if(!candidates.length){box.textContent='Немає прямих кандидатів';return 0}const table=document.createElement('table');box.append(table);const head=table.createTHead().insertRow();for(const t of ['Монета','Валюта','Купівля','Продаж','Повернення','Результат $']){const th=document.createElement('th');th.textContent=t;head.append(th)}const body=table.createTBody();const rows=[];for(let i=0;i<candidates.length&&!stopRequested;i+=20){await Promise.all(candidates.slice(i,i+20).map(async b=>{processed++;el('status').textContent='Перевірка маршрутів: '+processed+' / '+candidates.length+' | Успішно: '+ok+' | Не перевірено: '+failed;const currency=b.buy.other.startsWith('0x2791')?'USDC.e':'USDC';const label=b.symbol+' / '+currency+' | '+b.buy.dex+' '+b.buy.v+' → '+b.sell.dex+' '+b.sell.v;const r=body.insertRow();const cells=[b.symbol,currency,b.buy.dex,b.sell.dex,'—','Перевірка...'].map(v=>{const c=r.insertCell();c.textContent=v;return c});let stage="Купівля";try{const input=BigInt(Math.round(amount*1e6));const mid={v:b.buy.v,out:await cached(b.buy.dex,b.buy.v,b.buy.other,tokens[b.symbol],input,block)};stage="Продаж";const out={v:b.sell.v,out:await cached(b.sell.dex,b.sell.v,tokens[b.symbol],b.buy.other,mid.out,block)};const net=Number(out.out-input)/1e6-cost;ok++;successes++;attempts++;cells[2].textContent+=' '+mid.v;cells[3].textContent+=' '+out.v;cells[4].textContent=(Number(out.out)/1e6).toFixed(4);cells[5].textContent=(net>0?'+':'')+net.toFixed(4);rows.push({r,net});if(!bestDirect||net>bestDirect.net)bestDirect={label,net};if(net>0){r.className='good';current.add(label);if(!previous.has(label)){totalSignals++;history.unshift(new Date().toLocaleTimeString()+' '+label+' | '+net.toFixed(4)+' $');beep()}}}catch(e){failed++;attempts++;const why=stage+" / "+(stage==="Купівля"?b.buy.dex+" "+b.buy.v:b.sell.dex+" "+b.sell.v)+": "+String(e.message).slice(0,180);stats.set(why,(stats.get(why)||0)+1);cells[5].textContent='Не перевірено';cells[5].title=why;cells[5].textContent='Не перевірено: '+why;rows.push({r,net:-Infinity})}}));}rows.sort((a,b)=>b.net-a.net).forEach(x=>body.append(x.r));el('routeDiag').textContent+=' | Успішно: '+ok+' | Не перевірено: '+failed+' | Не розпочато: '+(candidates.length-processed)+' | '+[...stats].map(([k,v])=>v+' × '+k).join(' ; ');previous=current;history=history.slice(0,50);el('history').textContent=history.join('\n')||'Поки що немає перевірених позитивних оцінок';el('counter').textContent='Позитивних оцінок за сеанс: '+totalSignals+' | Зараз позитивних: '+current.size+' | Не перевірено маршрутів: '+failed;return ok}
-async function triangles(graph,amount,cost){const box=el('tri');box.textContent='Перевірка трикутників...';const cap=Math.max(0,Math.min(100,Math.floor(+el('triLimit').value)||0));if(!cap){box.textContent='Вимкнено';return}const currency=el('currency').value;const starts=[...usdc].filter(x=>currency==='both'||x===currency);const paths=[];for(const s of starts)for(const [an,a] of Object.entries(tokens))for(const [bn,b] of Object.entries(tokens)){if(a===b)continue;const legs=[[s,a],[a,b],[b,s]];if(legs.every(([x,y])=>graph.has(x+'|'+y)))paths.push({s,an,bn,legs})}const table=document.createElement('table');box.replaceChildren(table);const h=table.createTHead().insertRow();for(const t of ['Маршрут','Біржі / версії','Повернення','Оцінка $']){const c=document.createElement('th');c.textContent=t;h.append(c)}const body=table.createTBody();let ok=0,fail=0;const rows=[];const triCurrent=new Set();const cache=new Map();let block;try{block=await rpc('eth_blockNumber',[])}catch(e){box.textContent=e.message;return}async function leg(a,b,amt){const key=[a,b,amt].join('|');if(!cache.has(key))cache.set(key,(async()=>{const options=(await Promise.all([...graph.get(a+'|'+b)].map(async dex=>{try{return {...await bestQuote(dex,a,b,amt,block),dex}}catch(e){return null}}))).filter(Boolean);options.sort((a,b)=>a.out>b.out?-1:a.out<b.out?1:0);if(!options.length)throw Error('Немає котирування');return options[0]})());return cache.get(key)}for(let i=0;i<Math.min(cap,paths.length)&&!stopRequested;i+=8){await Promise.all(paths.slice(i,Math.min(i+8,cap)).map(async path=>{el('status').textContent='Трикутники: '+(ok+fail+1)+' / '+Math.min(cap,paths.length);try{const input=BigInt(Math.round(amount*1e6));let amt=input;const venues=[];for(const [a,b] of path.legs){const q=await leg(a,b,amt);amt=q.out;venues.push(q.dex+' '+q.v)}const net=Number(amt-input)/1e6-cost;const label=(path.s.startsWith('0x2791')?'USDC.e':'USDC')+' → '+path.an+' → '+path.bn+' → '+(path.s.startsWith('0x2791')?'USDC.e':'USDC');const r=body.insertRow();for(const t of [label,venues.join(' → '),(Number(amt)/1e6).toFixed(4),net.toFixed(4)])r.insertCell().textContent=t;if(sessionBest===null||net>sessionBest)sessionBest=net;if(!bestTri||net>bestTri.net)bestTri={label,net};if(net>0){r.className='good';const key=label+' | '+venues.join(' → ');triCurrent.add(key);if(!triPrevious.has(key)){triSignals++;history.unshift(new Date().toLocaleTimeString()+' Трикутник '+key+' | '+net.toFixed(4)+' $')}}rows.push({r,net});ok++;successes++;attempts++}catch(e){fail++;attempts++}}));}rows.sort((a,b)=>b.net-a.net).forEach(x=>body.append(x.r));const note=document.createElement('p');note.textContent='Кандидатів: '+paths.length+' | Успішно: '+ok+' | Не перевірено: '+fail+' | Не розпочато: '+(paths.length-ok-fail)+'. Витрати для трьох обмінів задані вручну; без послідовної симуляції. Трикутники не запускають звуковий сигнал.';box.prepend(note);triPrevious=triCurrent;history=history.slice(0,50);el('history').textContent=history.join('\n')||'Поки що немає позитивних оцінок';}
-function metrics(){const elapsed=sessionStart?Math.floor((Date.now()-sessionStart)/1000):0;el("metrics").textContent=`Режим: ${timer?"АВТО":busy?"РУЧНИЙ":"СТОП"} | Циклів з котируваннями: ${cycles} | Невдалих / неповних RPC циклів: ${failedCycles} | Останній цикл: ${lastDuration.toFixed(1)} сек | Спроб маршрутів: ${attempts} | Успішних котирувань: ${successes} | Нових позитивних оцінок: ${totalSignals+triSignals} | Найкраща оцінка за сеанс: ${sessionBest===null?"—":sessionBest.toFixed(4)+" $"} | Час сеансу: ${Math.floor(elapsed/60)} хв ${elapsed%60} сек`;el("metrics").className=sessionBest>0?"good":""}setInterval(metrics,1000);
-async function scan(){if(busy)return;const amount=el('multi').checked?sizes[sizeIndex%sizes.length]:+el('amount').value,min=+el('liq').value;let cost=+el('cost').value,triCost=+el('triCost').value,gasDesc='Ручні витрати';if(!(Number.isFinite(triCost)&&triCost>=0&&amount>0&&cost>=0&&min>=0&&[amount,cost,min].every(Number.isFinite)))return;busy=true;cycleStart=Date.now();if(!sessionStart)sessionStart=cycleStart;stopRequested=false;el('scan').disabled=true;for(const id of ["amount","cost","triCost","liq","currency","triLimit","limit","multi","liveGas"])el(id).disabled=true;el('tri').textContent='Очікування нового циклу';el('status').textContent='Сканування...';for(const id of ['results','pools','notes'])el(id).replaceChildren();poolChecks.clear();balPools.clear();rpcCache.clear();httpCalls=0;rpcCalls=rpcHits=rpcErrors=rpcReverts=rpcSwitches=0;rpcFatal=false;cycleSuccessStart=successes;bestDirect=null;bestTri=null;el('top').textContent='Новий цикл: перевірка...';let count=0,errors=0;const graph=new Map();const bests=[],quoteCandidates=[],notes=[];try{if(el('liveGas').checked){try{const g=await gasEstimate();cost=g.two;triCost=g.three;gasDesc=g.desc}catch(e){gasDesc='Ручний резерв: '+e.message}}el('expert').textContent='Поточний тест: '+amount+' USDC | '+gasDesc+' | витрати '+cost.toFixed(5)+' / '+triCost.toFixed(5)+' $';const fetchStart=performance.now();const entries=Object.entries(tokens);const fetched=new Map();for(let i=0;i<entries.length&&!stopRequested;i+=4){await Promise.all(entries.slice(i,i+4).map(async ([symbol,address])=>{try{fetched.set(symbol,{data:await get(address)})}catch(e){fetched.set(symbol,{error:e})}}))}const fetchTime=(performance.now()-fetchStart)/1000;const prepStart=performance.now();for(const [symbol,address] of entries){if(stopRequested)break;try{const result=fetched.get(symbol);if(!result||result.error)throw result?.error||Error("Не отримано");const data=result.data;count+=data.length;const groups=new Map();for(const p of data){const base=lower(p.baseToken?.address),quote=lower(p.quoteToken?.address),liq=Number(p.liquidity?.usd),usd=Number(p.priceUsd),native=Number(p.priceNative);const reverse=quote===address&&base!==address;const other=reverse?base:quote;const name=reverse?p.baseToken?.symbol:p.quoteToken?.symbol;const price=reverse?usd/native:usd;let reason='Придатний';if(p.chainId!=='polygon'||(base!==address&&quote!==address)||!other||!p.dexId||!p.pairAddress)reason='Невідповідна пара';else if(!Number.isFinite(liq)||liq<min)reason='Низька / невідома ліквідність';else if(!Number.isFinite(price)||price<=0)reason='Немає ціни';const label=(other==='0x2791bca1f2de4661ed88a30c99a7a9449aa84174'?'USDC.e':name||'?')+' '+other.slice(0,8);const r=row('pools',[symbol,p.dexId||'?',label,fmt(price),fmt(liq),reason]);if(/^0x[a-f0-9]{40}$/i.test(p.pairAddress||'')){const a=document.createElement('a');a.href='https://dexscreener.com/polygon/'+p.pairAddress;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' '+p.pairAddress.slice(0,8);r.cells[1].appendChild(a)}if(reason!=='Придатний')continue;if(p.dexId==='balancer'&&/^0x[a-f0-9]{40}$/i.test(p.pairAddress)){const k=pairKey(address,other);const set=balPools.get(k)||new Set();set.add(lower(p.pairAddress));balPools.set(k,set)}if(variants[p.dexId]){for(const [a,b] of [[address,other],[other,address]]){const key=a+'|'+b;const set=graph.get(key)||new Set();set.add(p.dexId);graph.set(key,set)}}const list=groups.get(other)||[];list.push({dex:p.dexId,price,label,other});groups.set(other,list)}let n=0;for(const list of groups.values()){let best=null;const routes=new Map();for(const buy of list)for(const sell of list){if(buy.dex===sell.dex)continue;const spread=sell.price/buy.price-1,profit=amount*spread-cost;const candidate={symbol,buy,sell,spread,profit};if(!best||profit>best.profit)best=candidate;}if(usdc.has(list[0].other)){const venues=new Map();for(const pool of list){if(!variants[pool.dex])continue;for(const v of variantsFor(pool.dex,address,pool.other)){const key=pool.dex+'|'+v;const old=venues.get(key);if(!old)venues.set(key,{...pool,v,lo:pool.price,hi:pool.price});else{old.lo=Math.min(old.lo,pool.price);old.hi=Math.max(old.hi,pool.price)}}}for(const [bk,buy] of venues)for(const [sk,sell] of venues){if(bk===sk)continue;const spread=sell.hi/buy.lo-1;routes.set(bk+'>'+sk,{symbol,buy,sell,spread,profit:amount*spread-cost});}}quoteCandidates.push(...routes.values());if(best){bests.push(best);n++}}notes.push(symbol+': '+data.length+' пулів; '+(n?n+' груп для порівняння':'немає двох придатних пулів різних DEX з однаковою валютою'));}catch(e){errors++;notes.push(symbol+': '+e.message)}}bests.sort((a,b)=>b.profit-a.profit);for(const b of bests.slice(0,10)){const direct=usdc.has(b.buy.other);row('results',[b.symbol+' / '+b.buy.label,b.buy.dex,fmt(b.buy.price),b.sell.dex,fmt(b.sell.price),(b.spread*100).toFixed(3)+'%',b.profit.toFixed(4)+(direct?'':' *')])}el('quotes').textContent='Перевірка V2/V3 котирувань...';const buckets=new Map();for(const c of quoteCandidates.sort((a,b)=>b.profit-a.profit)){const k=c.symbol+'|'+c.buy.other;const bucket=buckets.get(k)||[];bucket.push(c);buckets.set(k,bucket)}const ordered=[];const priority=quoteCandidates.filter(c=>c.profit>0);const prioritySet=new Set(priority);ordered.push(...priority);while([...buckets.values()].some(x=>x.length)){for(const bucket of buckets.values())if(bucket.length){const c=bucket.shift();if(!prioritySet.has(c))ordered.push(c)}}const prepTime=(performance.now()-prepStart)/1000;const directStart=performance.now();const verified=await verify(ordered,amount,cost);const directTime=(performance.now()-directStart)/1000;const triStart=performance.now();if(!stopRequested)await triangles(graph,amount,triCost);const triTime=(performance.now()-triStart)/1000;el("timing").textContent=`Час етапів: пули ${fetchTime.toFixed(1)} с | підготовка ${prepTime.toFixed(1)} с | прямі ${directTime.toFixed(1)} с | трикутники ${triTime.toFixed(1)} с`;const summary=[bestDirect&&['Прямий',bestDirect],bestTri&&['Трикутний',bestTri]].filter(Boolean);el('top').replaceChildren();for(const [kind,b] of summary){const p=document.createElement('p');p.textContent=kind+': '+b.label+' | '+b.net.toFixed(4)+' $ (оцінка)';if(b.net>0)p.className='good';el('top').append(p)}if(!summary.length)el('top').textContent='Немає перевірених оцінок';el('top').append(document.createTextNode('Нових позитивних оцінок за сеанс: прямі '+totalSignals+', трикутні '+triSignals));el('history').style.whiteSpace='pre-line';el('notes').textContent=notes.join('\n')+'\n* Не USDC: додаткові обміни не враховано.';el('notes').style.whiteSpace='pre-line';el('status').textContent='Отримано пулів: '+count+' | Порівняно монет: '+new Set(bests.map(b=>b.symbol)).size+' | Перевірено котирувань: '+verified+' | Помилок запитів: '+errors+' | HTTP: '+httpCalls+' | RPC: '+rpcCalls+' | Збої RPC: '+rpcErrors+' | Відмови контрактів: '+rpcReverts+' | Перемикання: '+rpcSwitches+' | Сервер: '+new URL(endpoints[preferred].url).hostname+' | Кеш: '+rpcHits+' | '+new Date().toLocaleTimeString()}finally{if(!stopRequested&&!rpcFatal&&(bestDirect||bestTri)){expertRows.push({time:new Date().toISOString(),amount,direct:bestDirect?.net??null,tri:bestTri?.net??null,gas:gasDesc,cost,triCost});expertRows=expertRows.slice(-2000);try{localStorage.setItem('polygon35history',JSON.stringify(expertRows))}catch(e){}if(el('multi').checked)sizeIndex++;}showExpert();if(bestDirect&&(sessionBest===null||bestDirect.net>sessionBest))sessionBest=bestDirect.net;lastDuration=(Date.now()-cycleStart)/1000;if(!stopRequested){if(rpcFatal||successes===cycleSuccessStart)failedCycles++;else cycles++;}busy=false;el('scan').disabled=false;for(const id of ['amount','cost','triCost','liq','currency','triLimit','limit'])el(id).disabled=false;metrics()}}
-for(const id of ['amount','cost','triCost','liq','currency','triLimit','limit','multi','liveGas'])el(id).addEventListener('change',()=>{if(busy)return;failedCycles=cycles=attempts=successes=totalSignals=triSignals=0;sessionStart=0;lastDuration=0;sessionBest=null;previous.clear();triPrevious.clear();history=[];el('history').textContent='Новий сеанс';metrics()});el('scan').onclick=scan;el('auto').onclick=()=>{clearInterval(timer);scan();timer=setInterval(scan,60000)};el('stop').onclick=()=>{clearInterval(timer);timer=null;stopRequested=true};el('sound').onclick=async()=>{try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();await audio.resume();beep()}catch(e){alert('Звук недоступний')}};
-el('exportExpert').onclick=()=>{const keys=['time','amount','direct','tri','gas','cost','triCost'];const csv=[keys.join(','),...expertRows.map(r=>keys.map(k=>'"'+String(r[k]??'').replaceAll('"','""')+'"').join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='polygon35-history.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};showExpert();</script></html>
+Object.assign(tokens,{"USDC":"0x3c499c542cef5e3811e1192ce70d8cc03d5c3359","USDC.e":"0x2791bca1f2de4661ed88a30c99a7a9449aa84174",EURS:"0xe111178a87a3bff0c8d18decba5798827539ae99",jEUR:"0x4e3decbb3645551b8a19f0ea1678079fcb33fb4c",EURA:"0xe0b52e49357fd4daF2c15e02058dce6bc0057db4",stMATIC:"0x3a58a54c066fdc0f2d55fc9c89f0415c92ebf3c4",MaticX:"0xfa68fb4628dff1028cfec22b4162fcCD0d45efb6"});
+const lower=x=>String(x||"").toLowerCase(), isAddr=x=>/^0x[0-9a-f]{40}$/i.test(x||"");
+for(const k of Object.keys(tokens))tokens[k]=lower(tokens[k]);
+const names=new Map(Object.entries(tokens).filter(([n,a])=>isAddr(a)).map(([n,a])=>[a,n==="USDT"?"USDT(0)":n]));
+const starts=[tokens.USDC,tokens["USDC.e"]], stableCoins=new Set([...starts,tokens.USDT,tokens.DAI]);
+const sizes=[50,100,250,500,1000], kinds=["stable","direct","tri"], kindName={stable:"Стабільні",direct:"Прямі",tri:"Трикутники"};
+const el=id=>document.getElementById(id), word=x=>BigInt(x).toString(16).padStart(64,"0"), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ZERO="0x"+"0".repeat(40), VAULT="0xba12222222228d8ba445958a75a0704d566bf2c8";
+const configs=[
+ {dex:"quickswap",type:"v2",label:"QuickSwap V2",factory:"0x5757371414417b8c6caad45baef941abc7d3ab32",quoter:"0xa5e0829caceD8fFDD4De3c43696c57F7D7A678ff"},
+ {dex:"quickswap",type:"algebra",label:"QuickSwap Algebra",factory:"0x411b0facc3489691f28ad58c47006af5e3ab3a28",quoter:"0xa15f0d7377b2a0c0c10db057f641bed21028fc89"},
+ {dex:"sushiswap",type:"v2",label:"Sushi V2",factory:"0xc35dadb65012ec5796536bd9864ed8773abc74c4",quoter:"0x1b02da8cb0d097eb8d57a175b88c7d8b47997506"},
+ {dex:"uniswap",type:"v2",label:"Uniswap V2",factory:"0x9e5a52f57b3038f1b8eee45f28b3c1967e22799c",quoter:"0xedf6066a2b290c185783862c7f4776a2c8077ad1"},
+ {dex:"uniswap",type:"v3",label:"Uniswap V3",factory:"0x1f98431c8ad98523631ae4a59f267346ea31f984",quoter:"0x61ffe014ba17989e743c5f6cb21bf9697530b21e"}
+].map(c=>({...c,factory:lower(c.factory),quoter:lower(c.quoter)}));
+if(configs.some(c=>!isAddr(c.factory)||!isAddr(c.quoter)))throw Error("Некоректна адреса DEX у конфігурації");
+const supported=new Set([...configs.map(c=>c.dex),"balancer"]);
+const controls=["amount","currency","liq","reserve","multi","liveGas","cost","triCost","limit","triLimit","stableLimit"];
+const endpointUrls=["https://polygon-bor-rpc.publicnode.com","https://polygon.drpc.org"];
+let endpoints=endpointUrls.map(url=>({url,until:0,chain:false,batch:true})), preferred=0, nextSlot=0, seq=0, pending=[],active=0,flushTimer=null;
+let rpcCalls=0,rpcHttp=0,rpcErrors=0,rpcReverts=0,rpcHits=0;
+const rpcCache=new Map();
+async function request(url,options={},timeout=15000){
+ const controller=new AbortController(),t=setTimeout(()=>controller.abort(),timeout);
+ try{const r=await fetch(url,{...options,signal:controller.signal,cache:"no-store"});if(!r.ok){const e=Error("HTTP "+r.status);e.status=r.status;throw e}return await r.json()}finally{clearTimeout(t)}
+}
+function rpc(method,params=[]){
+ const key=JSON.stringify([method,params]);if(method==="eth_call"&&rpcCache.has(key)){rpcHits++;return rpcCache.get(key)}
+ const task=new Promise((resolve,reject)=>{pending.push({method,params,resolve,reject,id:++seq});if(!flushTimer)flushTimer=setTimeout(drain,12)});
+ if(method==="eth_call")rpcCache.set(key,task);return task
+}
+function drain(){flushTimer=null;while(active<2&&pending.length){const items=pending.splice(0,20);active++;sendBatch(items).finally(()=>{active--;if(pending.length&&!flushTimer)flushTimer=setTimeout(drain,12)})}}
+async function post(ep,payload){
+ const now=Date.now(),slot=Math.max(now,nextSlot);nextSlot=slot+120;await sleep(Math.max(0,slot-now));
+ rpcHttp++;rpcCalls+=Array.isArray(payload)?payload.length:1;
+ return request(ep.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+}
+function isRevert(e){return e&& (e.code===3||/revert|invalid opcode|execution error/i.test(e.message||""))}
+async function sendBatch(items){
+ const payload=items.map(({method,params,id})=>({jsonrpc:"2.0",id,method,params}));let last="RPC на паузі";
+ for(let i=0;i<endpoints.length;i++){
+  const idx=(preferred+i)%endpoints.length,ep=endpoints[idx];if(ep.until>Date.now())continue;
+  try{
+   if(!ep.chain){const c=await post(ep,{jsonrpc:"2.0",id:0,method:"eth_chainId",params:[]});if(BigInt(c.result||0)!==137n)throw Error("Не Polygon PoS");ep.chain=true}
+   let answers;
+   if(items.length>1&&ep.batch){
+    try{answers=await post(ep,payload);if(!Array.isArray(answers)){if(answers?.error&&[-32600,-32601,-32602].includes(answers.error.code))ep.batch=false;else throw Error("Невірна пакетна відповідь")}}
+    catch(e){if([400,413,415,422].includes(e.status))ep.batch=false;else throw e}
+   }
+   if(items.length===1||!ep.batch){answers=[];for(const p of payload)answers.push(await post(ep,p))}
+   const map=new Map(answers.map(x=>[x.id,x]));
+   if(items.some(x=>!map.has(x.id)))throw Error("Неповна відповідь RPC");
+   if(items.some(x=>{const y=map.get(x.id);return y.error?!isRevert(y.error):y.result===undefined||y.result===null}))throw Error("RPC відхилив запит: "+String(answers.find(y=>y.error&&!isRevert(y.error))?.error?.message||"немає даних").slice(0,120));
+   preferred=idx;
+   for(const x of items){const y=map.get(x.id);if(y.error){rpcReverts++;x.reject(Error(y.error.message||"Contract revert"))}else x.resolve(y.result)}
+   return
+  }catch(e){last=e.message;rpcErrors++;ep.until=Date.now()+25000}
+ }
+ for(const x of items)x.reject(Error("RPC недоступний: "+last))
+}
+function dataWord(res,i=0){if(!/^0x[0-9a-f]+$/i.test(res||"")||res.length<2+64*(i+1))throw Error("Невірна ABI-відповідь");return BigInt("0x"+res.slice(2+64*i,66+64*i))}
+function addressWord(res,i=0){const n=dataWord(res,i);if(n>=1n<<160n)throw Error("Невірна адреса ABI");return "0x"+n.toString(16).padStart(40,"0")}
+function call(to,data,block){return rpc("eth_call",[{to,data},block])}
+async function head(){
+ const b=await rpc("eth_getBlockByNumber",["latest",false]);
+ if(!/^0x[0-9a-f]+$/i.test(b?.number||"")||!/^0x[0-9a-f]+$/i.test(b?.timestamp||""))throw Error("Немає даних блоку");
+ const t=Number(BigInt(b.timestamp))*1000;
+ if(!Number.isFinite(t)||Math.abs(Date.now()-t)>90000)throw Error("RPC повернув застарілий блок або годинник пристрою неточний");
+ return {number:b.number,time:t}
+}
+function keyPair(a,b){return [a,b].sort().join("|")}
+function rate(p,a,b){return p.a===a&&p.b===b?p.rate:p.b===a&&p.a===b?1/p.rate:NaN}
+function poolLabel(p){return p.label+(p.fee!==undefined?" "+(p.fee/10000).toFixed(p.fee%100===0?2:4)+"%":"")}
+async function identify(p,block){
+ if(p.dex==="balancer"){
+  const poolId=await call(p.pool,"0x38fff2d0",block);
+  if(!/^0x[0-9a-f]{64}$/i.test(poolId||""))throw Error("Не Balancer V2");
+  const res=await call(VAULT,"0xf6c00927"+poolId.slice(2),block);
+  if(addressWord(res)!==p.pool)throw Error("Vault не підтвердив пул");
+  return {...p,type:"bal",label:"Balancer V2*",poolId}
+ }
+ const factory=addressWord(await call(p.pool,"0xc45a0155",block));
+ const c=configs.find(x=>x.factory===factory&&x.dex===p.dex);
+ if(!c)throw Error("Версія або factory не підтримується");
+ let data,fee;
+ if(c.type==="v2")data="0xe6a43905"+word(p.a)+word(p.b);
+ else if(c.type==="algebra")data="0xd9a641e1"+word(p.a)+word(p.b);
+ else{fee=Number(dataWord(await call(p.pool,"0xddca3f43",block)));if(!Number.isInteger(fee)||fee<0||fee>=1000000)throw Error("Невірна комісія V3");data="0x1698ee82"+word(p.a)+word(p.b)+word(fee)}
+ const registered=addressWord(await call(c.factory,data,block));
+ if(registered!==p.pool)throw Error("Адреса пулу не збігається з factory");
+ if(c.type==="v2"&&addressWord(await call(c.quoter,"0xc45a0155",block))!==factory)throw Error("Router не відповідає factory");
+ return {...p,...c,fee}
+}
+async function balQuote(p,a,b,amount,block){
+ const swaps=word(1)+word(32)+p.poolId.slice(2)+word(0)+word(1)+word(amount)+word(160)+word(0),assets=word(2)+word(a)+word(b);
+ const data="0xf84d066e"+word(0)+word(224)+word(224+swaps.length/2)+word(ZERO)+word(0)+word(ZERO)+word(0)+swaps+assets;
+ const res=await call(VAULT,data,block);
+ if(dataWord(res)!==32n||dataWord(res,1)!==2n||dataWord(res,2)!==amount)throw Error("Balancer: невірні дельти");
+ return -BigInt.asIntN(256,dataWord(res,3))
+}
+async function quote(p,a,b,amount,block){
+ if(!((p.a===a&&p.b===b)||(p.a===b&&p.b===a))||amount<=0n)throw Error("Невірний крок");
+ let out;
+ if(p.type==="bal")out=await balQuote(p,a,b,amount,block);
+ else if(p.type==="v2"){
+  const res=await call(p.quoter,"0xd06ca61f"+word(amount)+word(64)+word(2)+word(a)+word(b),block);
+  if(dataWord(res)!==32n||dataWord(res,1)!==2n||dataWord(res,2)!==amount)throw Error("Router: невірний масив сум");
+  out=dataWord(res,3)
+ }else if(p.type==="v3"){
+  const res=await call(p.quoter,"0xc6a5026a"+word(a)+word(b)+word(amount)+word(p.fee)+word(0),block);out=dataWord(res)
+ }else if(p.type==="algebra"){
+  const res=await call(p.quoter,"0x2d9ebd1d"+word(a)+word(b)+word(amount)+word(0),block);out=dataWord(res)
+ }else throw Error("Пул не підтримується");
+ if(out<=0n)throw Error("Нульова котировка");return out
+}
+let busy=false,autoOn=false,autoTimer=null,stopRequested=false,sizeIndex=0,cycleNo=0,completed=0,partial=0,sessionSignals=0,audio=null;
+let latest=[],latestCounts={},lastAmount=50,lastDuration=0,signalKeys=new Set(),sessionStart=0,storageWarning="";
+const HISTORY_KEY="polygon36-cycle-v1",ROUTES_KEY="polygon36-routes-v1";
+function loadHistory(key){try{const d=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(d)?d.filter(x=>x&&typeof x==="object"):[]}catch{return []}}
+let cycleHistory=loadHistory(HISTORY_KEY),routeHistory=loadHistory(ROUTES_KEY);
+cycleNo=cycleHistory.reduce((n,r)=>Number.isSafeInteger(r.cycle)?Math.max(n,r.cycle):n,0);
+function persist(){
+ cycleHistory=cycleHistory.slice(-500);routeHistory=routeHistory.slice(-2400);
+ try{localStorage.setItem(HISTORY_KEY,JSON.stringify(cycleHistory));localStorage.setItem(ROUTES_KEY,JSON.stringify(routeHistory));storageWarning=""}
+ catch(e){try{routeHistory=routeHistory.slice(-700);localStorage.setItem(ROUTES_KEY,JSON.stringify(routeHistory));localStorage.setItem(HISTORY_KEY,JSON.stringify(cycleHistory.slice(-200)));storageWarning="Обсяг журналу зменшено через обмеження сховища браузера."}catch{storageWarning="Браузер заблокував збереження. Експортуйте CSV до закриття сторінки."}}
+}
+function updateMetrics(){
+ el("mode").textContent=autoOn?"АВТО":busy?"РУЧНИЙ":"СТОП";
+ const duration=busy&&sessionStart?Math.round((Date.now()-sessionStart)/1000):Math.round(lastDuration);
+ el("metrics").textContent="Завершено: "+completed+" | Часткових: "+partial+" | Сума: "+lastAmount+" | "+duration+" с";
+}
+function progress(msg,n=0,max=1){el("status").textContent=msg;el("progress").max=Math.max(1,max);el("progress").value=Math.min(n,Math.max(1,max))}
+function money(x){return Number.isFinite(x)?(x>0?"+":"")+x.toFixed(5):"—"}
+function formatAmount(x){return Number.isFinite(x)?x.toFixed(6):"—"}
+function cell(row,value,css){const c=row.insertCell();c.textContent=String(value??"—");if(css)c.className=css;return c}
+function table(container,headers,compact=false){
+ const t=document.createElement("table");if(compact)t.className="compact";const row=t.createTHead().insertRow();
+ for(const h of headers){const c=document.createElement("th");c.scope="col";c.textContent=h;row.append(c)}
+ const body=t.createTBody();container.replaceChildren(t);return body
+}
+function getSettings(){
+ const getNumber=id=>el(id).value.trim()===""?NaN:Number(el(id).value);
+ const s={amount:el("multi").checked?sizes[sizeIndex%sizes.length]:getNumber("amount"),start:el("currency").value,liq:getNumber("liq"),reserve:getNumber("reserve"),cost:getNumber("cost"),triCost:getNumber("triCost"),limit:getNumber("limit"),triLimit:getNumber("triLimit"),stableLimit:getNumber("stableLimit"),liveGas:el("liveGas").checked,multi:el("multi").checked};
+ if(!Number.isFinite(s.amount)||s.amount<1||s.amount>100000||![s.liq,s.reserve,s.cost,s.triCost].every(x=>Number.isFinite(x)&&x>=0)||![[s.limit,300],[s.triLimit,150],[s.stableLimit,200]].every(([v,max])=>Number.isInteger(v)&&v>=0&&v<=max))throw Error("Перевірте числа та допустимі ліміти.");
+ return s
+}
+async function batches(items,size,work,onProgress){
+ for(let i=0;i<items.length&&!stopRequested;i+=size){
+  await Promise.all(items.slice(i,i+size).map(work));if(onProgress)onProgress(Math.min(items.length,i+size),items.length)
+ }
+}
+function parsePairs(raw,min){
+ const out=new Map();let malformed=0,below=0,unsupported=0,unknown=0,polPrice=null,polLiq=-1;
+ for(const p of raw){
+  if(p.chainId!=="polygon")continue;
+  const a=lower(p.baseToken?.address),b=lower(p.quoteToken?.address),pool=lower(p.pairAddress),dex=lower(p.dexId),liq=Number(p.liquidity?.usd),pr=Number(p.priceNative),usd=Number(p.priceUsd);
+  const pol=a===tokens.WPOL?usd:b===tokens.WPOL?usd/pr:0;
+  if(Number.isFinite(pol)&&pol>0&&Number.isFinite(liq)&&liq>polLiq){polPrice=pol;polLiq=liq}
+  if(!names.has(a)||!names.has(b)||a===b){unknown++;continue}
+  if(!isAddr(pool)||!Number.isFinite(pr)||pr<=0){malformed++;continue}
+  if(!Number.isFinite(liq)||liq<min){below++;continue}
+  if(!supported.has(dex)){unsupported++;continue}
+  const k=[pool,keyPair(a,b)].join("|");
+  if(!out.has(k)||out.get(k).liq<liq)out.set(k,{pool,dex,a,b,rate:pr,liq})
+ }
+ return {pools:[...out.values()],malformed,below,unsupported,unknown,polPrice}
+}
+async function discover(s,diag){
+ const raw=[],entries=[...names.entries()];let ok=0,bad=0;
+ await batches(entries,5,async ([address,name])=>{
+  try{const p=await request("https://api.dexscreener.com/token-pairs/v1/polygon/"+address,{},13000);if(!Array.isArray(p))throw Error("API повернув не список");raw.push(...p);ok++}
+  catch(e){bad++;diag.push(name+" · DEX Screener: "+e.message)}
+ },(n,total)=>progress("Завантаження пулів "+n+" / "+total,n,total));
+ const d=parsePairs(raw,s.liq);
+ diag.push("Токенів у списку: "+names.size+"; API: "+ok+" успішно, "+bad+" помилок; сирих записів: "+raw.length+"; унікальних кандидатів: "+d.pools.length+"; нижче ліквідності: "+d.below+"; інші DEX: "+d.unsupported+"; інші токени: "+d.unknown+"; некоректні: "+d.malformed+".");
+ return {...d,ok,bad}
+}
+async function estimateCost(s,polPrice){
+ let two=s.cost,three=s.triCost,desc="Ручна оцінка Gas";
+ if(s.liveGas)try{
+  if(!(polPrice>0&&Number.isFinite(polPrice)))throw Error("Немає ціни POL");
+  const gas=Number(BigInt(await rpc("eth_gasPrice")))/1e18,unit=gas*polPrice;
+  if(!(Number.isFinite(unit)&&unit>0))throw Error("Некоректна ціна Gas");
+  two=unit*500000;three=unit*750000;desc="RPC gasPrice; POL ≈ $"+polPrice.toFixed(5)+"; умовні 500k / 750k gas"
+ }catch(e){desc="Ручний резерв Gas: "+e.message}
+ return {two:two+s.reserve*2,three:three+s.reserve*3,desc}
+}
+function graphFor(pools){
+ const graph=new Map();
+ for(const p of pools){const k=keyPair(p.a,p.b);if(!graph.has(k))graph.set(k,[]);graph.get(k).push(p)}
+ return graph
+}
+function candidates(graph,s){
+ const all={stable:[],direct:[],tri:[]},startList=starts.filter(a=>s.start==="both"||tokens[s.start]===a);
+ const edge=(a,b)=>[...(graph.get(keyPair(a,b))||[])].sort((x,y)=>rate(y,a,b)-rate(x,a,b)||y.liq-x.liq).slice(0,8);
+ function add(path,ps){
+  if(new Set(ps.map(p=>p.pool)).size!==ps.length)return;
+  const legs=ps.map((p,i)=>({p,a:path[i],b:path[i+1]})),kind=path.every(a=>stableCoins.has(a))?"stable":ps.length===2?"direct":"tri";
+  const mult=legs.reduce((v,l)=>v*rate(l.p,l.a,l.b),1);if(!Number.isFinite(mult)||mult<=0)return;
+  const id=path.join(">")+"|"+ps.map(p=>p.pool).join(">");
+  all[kind].push({id,kind,path,legs,mult,route:path.map(a=>names.get(a)).join(" → "),venues:ps.map(poolLabel).join(" → "),pools:ps.map(p=>p.pool).join(" → "),tokens:path.join(" → ")})
+ }
+ for(const s0 of startList){
+  const mids=[...names.keys()].filter(a=>a!==s0&&graph.has(keyPair(s0,a)));
+  for(const a of mids){
+   for(const p of edge(s0,a))for(const q of edge(a,s0))add([s0,a,s0],[p,q]);
+   for(const b of mids){
+    if(a===b||!graph.has(keyPair(a,b)))continue;
+    for(const p of edge(s0,a))for(const q of edge(a,b))for(const r of edge(b,s0))add([s0,a,b,s0],[p,q,r])
+   }
+  }
+ }
+ // Rank by indicative rates, interleave distinct token paths, and reserve room for exploration.
+ function order(rows,cap){
+  rows.sort((a,b)=>b.mult-a.mult||a.id.localeCompare(b.id));
+  const groups=new Map();for(const r of rows){const k=r.path.join(">");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
+  const out=[],seen=new Set();const put=r=>{if(r&&!seen.has(r.id)&&out.length<cap){seen.add(r.id);out.push(r)}};
+  for(const r of rows.filter(r=>r.mult>1).slice(0,Math.ceil(cap/2)))put(r);
+  while(out.length<cap&&groups.size){
+   for(const [k,g] of groups){while(g.length&&seen.has(g[0].id))g.shift();if(g.length)put(g.shift());if(!g.length)groups.delete(k)}
+  }
+  return out
+ }
+ const totals=Object.fromEntries(kinds.map(k=>[k,all[k].length]));
+ const chosen={stable:order(all.stable,s.stableLimit),direct:order(all.direct,s.limit),tri:order(all.tri,s.triLimit)};
+ return {chosen,totals}
+}
+async function evaluate(c,amount,costs,block){
+ const input=BigInt(Math.round(amount*1e6));let value=input;
+ for(let i=0;i<c.legs.length;i++){
+  const l=c.legs[i];try{value=await quote(l.p,l.a,l.b,value,block.number)}
+  catch(e){throw Error("Крок "+(i+1)+" "+poolLabel(l.p)+" "+l.p.pool+": "+e.message)}
+ }
+ const gross=Number(value-input)/1e6,cost=c.legs.length===2?costs.two:costs.three,net=gross-cost;
+ if(!Number.isFinite(gross)||!Number.isFinite(net))throw Error("Невірна сума повернення");
+ return {gross,cost,net,returned:Number(value)/1e6,block:block.number,blockTime:block.time}
+}
+function rowRecord(c,amount,r,error=""){
+ return {time:new Date().toISOString(),cycle:cycleNo,amount,kind:c.kind,route:c.route,venues:c.venues,pools:c.pools,tokens:c.tokens,block:r?.block??"",returned:r?.returned??null,gross:r?.gross??null,cost:r?.cost??null,net:r?.net??null,status:error?"Помилка":"Оцінка",recheckBlock:"",recheckReturned:null,recheckGross:null,recheckCost:null,recheckNet:null,confirmedAt:null,error}
+}
+function fresh(r,now=Date.now()){return !stopRequested&&r.status==="Дві позитивні оцінки"&&Number.isFinite(r.confirmedAt)&&now-r.confirmedAt>=0&&now-r.confirmedAt<30000}
+function displayResult(r){return Number.isFinite(r.recheckNet)?{net:r.recheckNet,gross:r.recheckGross,cost:r.recheckCost,returned:r.recheckReturned}:r}
+function outcome(r){if(r.status==="Дві позитивні оцінки")return fresh(r)?"ДВІ ПОЗИТИВНІ":"Сигнал застарів";return r.status}
+async function confirm(items,s,discovery,initialBlock,diag){
+ const positive=items.filter(x=>x.record.net>0).sort((a,b)=>b.record.net-a.record.net);
+ for(const x of positive)x.record.status="Очікує повторної перевірки";
+ if(!positive.length||stopRequested)return;
+ const shortlisted=positive.slice(0,10);
+ for(const x of positive.slice(10))x.record.status="Поза лімітом повторної перевірки";
+ progress("Повторна перевірка "+shortlisted.length+" позитивних маршрутів",0,shortlisted.length);
+ try{
+  let next=await head();
+  for(let i=0;BigInt(next.number)<=BigInt(initialBlock.number)&&i<6&&!stopRequested;i++){await sleep(1500);next=await head()}
+  if(BigInt(next.number)<=BigInt(initialBlock.number))throw Error("Новий блок не отримано");
+  const costs=await estimateCost(s,discovery.polPrice);
+  await batches(shortlisted,5,async x=>{
+   const r=x.record;
+   try{
+    const q=await evaluate(x.c,s.amount,costs,next);
+    Object.assign(r,{recheckBlock:q.block,recheckReturned:q.returned,recheckGross:q.gross,recheckCost:q.cost,recheckNet:q.net});
+    if(stopRequested)r.status="Зупинено до підтвердження";
+    else if(q.net<=0)r.status="Не підтвердилось";
+    else if(Math.abs(Date.now()-next.time)>=30000)r.status="Повторна оцінка застаріла";
+    else{r.status="Дві позитивні оцінки";r.confirmedAt=next.time}
+   }catch(e){r.status="Повторна перевірка не вдалася";r.error=e.message}
+  },(n,total)=>progress("Повторна перевірка "+n+" / "+total,n,total));
+ }catch(e){diag.push("Повторна перевірка: "+e.message);for(const x of shortlisted){x.record.status="Повторна перевірка не вдалася";x.record.error=e.message}}
+}
+function renderResults(){
+ const top=el("top");top.replaceChildren();
+ for(const kind of kinds){
+  const all=latest.filter(r=>r.kind===kind),valid=all.filter(r=>Number.isFinite(r.net)).sort((a,b)=>displayResult(b).net-displayResult(a).net),best=valid[0];
+  const box=document.createElement("div");box.className="stat";
+  const title=document.createElement("div");title.className="muted";title.textContent=kindName[kind];box.append(title);
+  const value=document.createElement("div");value.className="value"+(best?(fresh(best)?" good":displayResult(best).net<0?" loss":" warn"):"");value.textContent=best?money(displayResult(best).net)+" $":"—";box.append(value);
+  const detail=document.createElement("div");detail.className="route";detail.textContent=best?best.route+" · "+outcome(best):"Немає котирувань";box.append(detail);top.append(box);
+  const counts=latestCounts[kind];el(kind+"Count").textContent=counts?"Кандидатів: "+counts.total+" | Відібрано: "+counts.chosen+" | Перевірено: "+valid.length+" | Помилок: "+(all.length-valid.length)+" | Показано до 10 найкращих.":"Очікування";
+  if(!valid.length){el(kind).textContent=all.length?"Котирування не отримано. Деталі у діагностиці та CSV.":"Немає результатів";continue}
+  const body=table(el(kind),["Маршрут / пули","Повернення","Валовий","Витрати $","Чистий $","Статус"]);
+  for(const r of valid.slice(0,10)){
+   const d=displayResult(r),tr=body.insertRow();if(fresh(r))tr.className="good";
+   const first=cell(tr,r.route);const sub=document.createElement("span");sub.className="pool-links";sub.textContent=r.venues+" · ";first.append(sub);
+   for(const [i,p] of r.pools.split(" → ").entries()){if(!isAddr(p))continue;const a=document.createElement("a");a.href="https://dexscreener.com/polygon/"+p;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Пул "+(i+1);a.title=p;sub.append(a,document.createTextNode(" "))}
+   cell(tr,formatAmount(d.returned),"num");cell(tr,money(d.gross),"num");cell(tr,d.cost.toFixed(5),"num");cell(tr,money(d.net),d.net<0?"num loss":"num");cell(tr,outcome(r),fresh(r)?"good":d.net>0?"warn":"");
+  }
+ }
+ const count=latest.filter(r=>fresh(r)).length;
+ el("signalStatus").textContent="Актуальних подвійних позитивних оцінок: "+count+" | Нових за сеанс: "+sessionSignals;
+ el("signalStatus").className=count?"good":"muted"
+}
+function beep(){if(!audio||audio.state!=="running")return;try{const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);g.gain.value=.09;o.frequency.value=880;o.start();o.stop(audio.currentTime+.3)}catch{}}
+function showExpert(){
+ const body=table(el("expert"),["Сума","Циклів","Прямі $","Трикутні $","Стабільні $"],true);
+ const sums=[...new Set([...sizes,...cycleHistory.map(r=>r.amount).filter(Number.isFinite)])].sort((a,b)=>a-b);
+ for(const amount of sums){const rr=cycleHistory.filter(r=>r.amount===amount&&r.status==="Завершено"),tr=body.insertRow();cell(tr,amount);cell(tr,rr.length);for(const k of ["direct","tri","stable"]){const v=rr.map(r=>r[k]).filter(Number.isFinite);cell(tr,v.length?money(Math.max(...v)):"—")}}
+ el("storageInfo").textContent="Збережено циклів: "+cycleHistory.length+" | Записів маршрутів та помилок: "+routeHistory.length+(storageWarning?" | "+storageWarning:"")
+}
+function csv(rows,keys,name){
+ const quoteCSV=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const sanitize=v=>typeof v==="string"&&/^[=+\-@\t\r]/.test(v)?"'"+v:v;
+ const body="\uFEFF"+[keys.join(","),...rows.map(r=>keys.map(k=>quoteCSV(sanitize(r[k]))).join(","))].join("\r\n");
+ const url=URL.createObjectURL(new Blob([body],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+let cycleStatus="";let renderFresh=false;
+function schedule(){clearTimeout(autoTimer);if(autoOn&&!busy)autoTimer=setTimeout(()=>{if(autoOn)scan()},60000)}
+async function scan(){
+ if(busy)return;clearTimeout(autoTimer);
+ let s;try{s=getSettings();if(!s.limit&&!s.triLimit&&!s.stableLimit)throw Error("Увімкніть хоча б один тип маршрутів.")}catch(e){progress(e.message);autoOn=false;updateMetrics();return}
+ busy=true;stopRequested=false;cycleNo++;sessionStart=Date.now();lastAmount=s.amount;
+ latest=[];latestCounts={};renderFresh=false;renderResults();updateMetrics();
+ for(const id of controls)el(id).disabled=true;el("scan").disabled=true;
+ rpcCache.clear();rpcCalls=rpcHttp=rpcErrors=rpcReverts=rpcHits=0;
+ const diag=[],poolErrors=[],items=[];let d=null,baseCosts=null,initial=null,verified=[],fatal="",part=false;
+ try{
+  d=await discover(s,diag);
+  if(stopRequested)throw Error("Зупинено");
+  if(!d.ok)throw Error("DEX Screener не повернув жодного списку.");
+  if(!d.pools.length)throw Error("Немає придатних пулів. Перевірте ліквідність або доступ до API.");
+  const verifyBlock=await head();
+  await batches(d.pools,12,async p=>{
+   try{verified.push(await identify(p,verifyBlock.number))}
+   catch(e){poolErrors.push({time:new Date().toISOString(),cycle:cycleNo,amount:s.amount,kind:"pool",route:names.get(p.a)+" / "+names.get(p.b),venues:p.dex,pools:p.pool,tokens:p.a+" / "+p.b,block:verifyBlock.number,status:"Пул не перевірено",error:e.message})}
+  },(n,total)=>progress("Перевірка адрес пулів "+n+" / "+total,n,total));
+  diag.push("Підтверджено адреси пулів: "+verified.length+" / "+d.pools.length+".");
+  if(stopRequested)throw Error("Зупинено");
+  if(!verified.length)throw Error("Не вдалося підтвердити жоден пул.");
+  baseCosts=await estimateCost(s,d.polPrice);
+  el("costInfo").textContent=baseCosts.desc+" + резерв | 2 обміни: $"+baseCosts.two.toFixed(5)+"; 3: $"+baseCosts.three.toFixed(5);
+  const c=candidates(graphFor(verified),s);
+  for(const k of kinds)latestCounts[k]={total:c.totals[k],chosen:c.chosen[k].length};
+  const total=kinds.reduce((v,k)=>v+c.chosen[k].length,0);
+  if(!total)throw Error("Немає замкнених маршрутів з різними пулами для вибраних налаштувань.");
+  initial=await head();let done=0;
+  // Interleave the three types. A slow type cannot starve the stablecoin search.
+  const queue=[];const rows=kinds.map(k=>[...c.chosen[k]]);
+  while(rows.some(a=>a.length)){for(const group of rows)for(let i=0;i<3&&group.length;i++)queue.push(group.shift())}
+  await batches(queue,8,async cand=>{
+   let record;
+   try{const res=await evaluate(cand,s.amount,baseCosts,initial);record=rowRecord(cand,s.amount,res)}
+   catch(e){record=rowRecord(cand,s.amount,{block:initial.number},e.message)}
+   items.push({c:cand,record});latest.push(record);done++;
+  },(n,m)=>progress("Котирування маршрутів "+n+" / "+m,n,m));
+  renderResults();
+  if(!stopRequested)await confirm(items,s,d,initial,diag);
+  // If a second result already expired, it remains recorded but is not a live signal.
+  const keys=new Set();for(const x of items){if(fresh(x.record)&&!stopRequested){keys.add(x.c.id);if(!signalKeys.has(x.c.id))sessionSignals++}}
+  if([...keys].some(k=>!signalKeys.has(k)))beep();
+  signalKeys=keys;
+  part=d.bad>0||rpcErrors>0&&[...items.map(x=>x.record),...poolErrors].some(r=>/RPC недоступний/i.test(r.error||""));
+ }catch(e){fatal=String(e.message||e);diag.push(fatal);part=true;signalKeys.clear()}
+ finally{
+  if(stopRequested){part=true;for(const x of items){if(x.record.status==="Дві позитивні оцінки"||x.record.status==="Очікує повторної перевірки"){x.record.status="Зупинено";x.record.confirmedAt=null}}}
+  const goodRecords=latest.filter(r=>Number.isFinite(r.net));
+  if(!goodRecords.length)part=true;
+  const best=k=>{const values=goodRecords.filter(r=>r.kind===k).map(r=>displayResult(r).net);return values.length?Math.max(...values):null};
+  cycleStatus=stopRequested?"Зупинено":part?"Частково":"Завершено";
+  if(cycleStatus==="Завершено"){completed++;if(s.multi)sizeIndex++}else partial++;
+  cycleHistory.push({time:new Date().toISOString(),cycle:cycleNo,amount:s.amount,start:s.start,stable:best("stable"),direct:best("direct"),tri:best("tri"),cost:baseCosts?.two??null,triCost:baseCosts?.three??null,gas:baseCosts?.desc??"",block:initial?.number??"",status:cycleStatus,quoted:goodRecords.length,errors:latest.length-goodRecords.length,poolErrors:poolErrors.length,confirmed:latest.filter(r=>r.status==="Дві позитивні оцінки").length,stableCandidates:latestCounts.stable?.total??0,directCandidates:latestCounts.direct?.total??0,triCandidates:latestCounts.tri?.total??0,stableSelected:latestCounts.stable?.chosen??0,directSelected:latestCounts.direct?.chosen??0,triSelected:latestCounts.tri?.chosen??0,error:fatal});
+  routeHistory.push(...poolErrors,...latest);persist();showExpert();
+  const stats=new Map();for(const r of [...poolErrors,...latest])if(r.error){const key=r.error.slice(0,200);stats.set(key,(stats.get(key)||0)+1)}
+  diag.push("Сервер RPC: "+new URL(endpoints[preferred].url).hostname+" | HTTP "+rpcHttp+" | Викликів "+rpcCalls+" | Кеш "+rpcHits+" | Збоїв "+rpcErrors+" | Revert "+rpcReverts);
+  diag.push(...[...stats].sort((a,b)=>b[1]-a[1]).slice(0,35).map(([m,n])=>n+" × "+m));
+  el("diag").textContent=diag.join("\n");
+  lastDuration=(Date.now()-sessionStart)/1000;busy=false;for(const id of controls)el(id).disabled=false;el("scan").disabled=false;
+  const summary=cycleStatus+" | Котирувань: "+goodRecords.length+" | Помилок маршрутів: "+(latest.length-goodRecords.length)+" | Пули: "+verified.length+" | "+new Date().toLocaleTimeString();
+  progress(summary+(fatal?" | "+fatal:"")+(autoOn?" | Наступний цикл через 60 сек.":""),1,1);
+  renderResults();renderFresh=latest.some(r=>fresh(r));updateMetrics();schedule()
+ }
+}
+el("scan").onclick=()=>scan();
+el("auto").onclick=()=>{autoOn=true;clearTimeout(autoTimer);updateMetrics();if(!busy)scan()};
+el("stop").onclick=()=>{autoOn=false;clearTimeout(autoTimer);stopRequested=true;signalKeys.clear();if(busy)progress("Зупинка після поточної групи запитів...");else{renderResults();progress("Автоматичне сканування зупинено.")}updateMetrics()};
+el("sound").onclick=async()=>{try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Немає AudioContext");audio=audio||new AC();await audio.resume();beep();el("sound").textContent="ЗВУК ✓"}catch{el("sound").textContent="Звук недоступний"}};
+el("multi").addEventListener("change",()=>{sizeIndex=0});
+el("exportExpert").onclick=()=>csv(cycleHistory,["time","cycle","amount","start","stable","direct","tri","cost","triCost","gas","block","status","quoted","errors","poolErrors","confirmed","stableCandidates","directCandidates","triCandidates","stableSelected","directSelected","triSelected","error"],"polygon36-history.csv");
+el("exportRoutes").onclick=()=>csv(routeHistory,["time","cycle","amount","kind","route","venues","pools","tokens","block","returned","gross","cost","net","status","recheckBlock","recheckReturned","recheckGross","recheckCost","recheckNet","confirmedAt","error"],"polygon36-routes.csv");
+setInterval(()=>{updateMetrics();if(renderFresh&&!latest.some(r=>fresh(r))){renderFresh=false;renderResults()}},1000);
+showExpert();renderResults();updateMetrics();
+</script></body></html>
